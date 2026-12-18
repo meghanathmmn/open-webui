@@ -8,6 +8,7 @@
 	import { settings } from '$lib/stores';
 	import {
 		copyToClipboard,
+		getVisibleChildIds,
 		isInternalMessage,
 		messageTimestampDate,
 		needsDateSeparator
@@ -62,7 +63,7 @@
 	// Shown at the top of the reply to it.
 	$: shownInReply =
 		isInternalMessage(history.messages[messageId]) &&
-		history.messages[messageId].childrenIds?.length > 0;
+		getVisibleChildIds(history, messageId).length > 0;
 
 	// Compare against the parent in history, as older messages may not be rendered yet.
 	const showsDateSeparator = (history: any, messageId: string) => {
@@ -129,11 +130,7 @@
 				{history}
 				{messageId}
 				isFirstMessage={idx === 0}
-				siblings={history.messages[messageId].parentId !== null
-					? (history.messages[history.messages[messageId].parentId]?.childrenIds ?? [])
-					: (Object.values(history.messages)
-							.filter((message) => message.parentId === null)
-							.map((message) => message.id) ?? [])}
+				siblings={getVisibleChildIds(history, history.messages[messageId].parentId)}
 				{gotoMessage}
 				{showPreviousMessage}
 				{showNextMessage}
@@ -153,7 +150,9 @@
 				{messageId}
 				{selectedModels}
 				isLastMessage={messageId === history.currentId}
-				siblings={history.messages[history.messages[messageId].parentId]?.childrenIds ?? []}
+				siblings={history.messages[messageId].parentId !== null
+					? getVisibleChildIds(history, history.messages[messageId].parentId)
+					: []}
 				{setInputText}
 				{gotoMessage}
 				{showPreviousMessage}

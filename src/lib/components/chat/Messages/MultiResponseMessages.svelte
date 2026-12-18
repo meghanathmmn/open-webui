@@ -24,7 +24,8 @@
 		formatMessageTimestamp,
 		formatMessageTimestampFull,
 		messageTimestampDate,
-		getDeepestChildId
+		getDeepestChildId,
+		getVisibleChildIds
 	} from '$lib/utils';
 	import { getChatContext } from '$lib/components/chat/context';
 
@@ -155,9 +156,10 @@
 			? history.messages[history.messages[messageId].parentId]
 			: null;
 
+		const visibleChildIds = parentMessage ? getVisibleChildIds(history, parentMessage.id) : [];
 		groupedMessageIds = parentMessage?.models.reduce((a, model, modelIdx) => {
 			// Find all messages that are children of the parent message and have the same model
-			let modelMessageIds = parentMessage?.childrenIds
+			let modelMessageIds = visibleChildIds
 				.map((id) => history.messages[id])
 				.filter((m) => m?.modelIdx === modelIdx)
 				.map((m) => m.id);
@@ -165,7 +167,7 @@
 			// Legacy support for messages that don't have a modelIdx
 			// Find all messages that are children of the parent message and have the same model
 			if (modelMessageIds.length === 0) {
-				let modelMessages = parentMessage?.childrenIds
+				let modelMessages = visibleChildIds
 					.map((id) => history.messages[id])
 					.filter((m) => m?.model === model);
 
