@@ -678,7 +678,10 @@
 				selection.containsNode(katex, true)
 			);
 			const texNodes = katexElements.map((katex) => {
-				const tex = katex.querySelector('annotation[encoding="application/x-tex"]').textContent;
+				const tex =
+					katex.closest('[data-latex]')?.getAttribute('data-latex') ??
+					katex.querySelector('annotation[encoding="application/x-tex"]')?.textContent ??
+					'';
 				const texNode = document.createTextNode(
 					katex.closest('.katex-display') ? `$$${tex}$$` : `$${tex}$`
 				);
