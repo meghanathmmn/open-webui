@@ -47,7 +47,7 @@ from open_webui.models.models import (
     ModelResponse,
     Models,
 )
-from open_webui.models.users import Users
+from open_webui.models.users import UserModel, Users
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import (
     filter_allowed_access_grants,
@@ -58,6 +58,7 @@ from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.chat_variables import get_chat_variables_schema
+from open_webui.utils.machines import can_set_machine, machine_id_of
 from open_webui.utils.models import get_all_models
 from open_webui.utils.validate import BACKGROUND_IMAGE_MAX_BYTES, validate_background_image
 from open_webui.utils.voice_avatar import (
@@ -230,6 +231,29 @@ async def _verify_voice_avatar(request, avatar, user, owner_id, db, previous=Non
         for asset in [avatar, *avatar.states.values(), *avatar.gestures]:
             if asset.file_id == file_id:
                 asset.file_id = file.id
+
+
+async def _has_new_machine_access(
+    meta: ModelMeta, user: UserModel, db: AsyncSession, previous: ModelMeta | None = None
+) -> bool:
+    """False when the model names a new machine the caller cannot use. The admin's default machine is open to all."""
+    machine_id = machine_id_of(meta.model_extra, 'machineId')
+    if not machine_id or (previous and machine_id == machine_id_of(previous.model_extra, 'machineId')):
+        return True
+    default_metadata = await Config.get('models.default_metadata', {}, db=db)
+    return machine_id == machine_id_of(default_metadata, 'machineId') or await can_set_machine(user, machine_id)
+
+
+async def _reset_inaccessible_machine(
+    meta: ModelMeta, user: UserModel, db: AsyncSession, previous: ModelMeta | None = None
+) -> None:
+    """Copies and imports keep the previous machine setting when the caller cannot use the new machine."""
+    if await _has_new_machine_access(meta, user, db, previous):
+        return
+    for key in ('machineId', 'terminalId'):
+        meta.model_extra.pop(key, None)
+        if previous and key in previous.model_extra:
+            meta.model_extra[key] = previous.model_extra[key]
 
 
 async def _verify_knowledge_file_access(
@@ -468,6 +492,7 @@ async def create_new_model(
         user,
         db,
     )
+    await _reset_inaccessible_machine(form_data.meta, user, db)
 
     await _verify_images(request, form_data.meta, user, user.id, db)
     await _verify_voice_avatar(request, form_data.meta.voice_avatar, user, user.id, db)
@@ -711,6 +736,9 @@ async def import_models(
                         db,
                         existing_model.meta.knowledge if existing_model else None,
                     )
+                    await _reset_inaccessible_machine(
+                        imported_model.meta, user, db, existing_model.meta if existing_model else None
+                    )
                     await _check_model_controls(imported_model, existing_model, user, request)
                     uploaded = None
                     save_attempted = False
@@ -820,6 +848,7 @@ async def sync_models(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=ERROR_MESSAGES.UNAUTHORIZED,
             )
+        await _reset_inaccessible_machine(model.meta, user, db, previous.meta if previous else None)
         await _check_model_controls(model, previous, user, request)
         if previous and 'voice_avatar' not in model.meta.model_fields_set:
             model.meta.voice_avatar = previous.meta.voice_avatar
@@ -959,7 +988,6 @@ async def _verify_version_dependencies(request, form, user, db, previous: list |
     from open_webui.models.knowledge import Knowledges
     from open_webui.models.notes import Notes
     from open_webui.models.skills import Skills
-    from open_webui.routers.machines import list_machines
     from open_webui.routers.tools import get_tools
 
     async def require_resource(resource_type, resource_id, resource):
@@ -1007,9 +1035,6 @@ async def _verify_version_dependencies(request, form, user, db, previous: list |
             function = await Functions.get_function_by_id(function_id, db=db)
             if not function or not function.is_active:
                 raise HTTPException(400, f'A referenced function is unavailable: {function_id}')
-    machine_id = getattr(form.meta, 'machineId', None) or getattr(form.meta, 'terminalId', None)
-    if machine_id and machine_id not in {t['id'] for t in await list_machines(request, user=user)}:
-        raise HTTPException(400, 'The referenced machine is missing or inaccessible.')
 
 
 class ModelVersionForm(BaseModel):
@@ -1035,6 +1060,8 @@ async def set_model_version(
         raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
     await _check_model_controls(form, model, user, request)
     await _verify_version_dependencies(request, form, user, db, model.meta.knowledge)
+    if not await _has_new_machine_access(form.meta, user, db, model.meta):
+        raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
     await _verify_images(request, form.meta, user, model.user_id, db)
     await _verify_voice_avatar(request, form.meta.voice_avatar, user, model.user_id, db)
     result = await Models.update_model_by_id(id, form, db=db, user_id=user.id, production_version_id=entry.id)
@@ -1297,6 +1324,8 @@ async def update_model_by_id(
         db,
         model.meta.knowledge,
     )
+    if not await _has_new_machine_access(form_data.meta, user, db, model.meta):
+        raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     if 'base_model_id' not in form_data.model_fields_set:
         form_data.base_model_id = model.base_model_id
