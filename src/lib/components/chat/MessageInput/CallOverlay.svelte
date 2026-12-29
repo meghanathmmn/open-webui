@@ -1078,7 +1078,7 @@
 								: rmsLevel * 100 > 1
 									? 'size-14'
 									: 'size-12'}  transition-all rounded-[25%] bg-cover bg-center bg-no-repeat"
-						style={`background-image: url('${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&voice=true&v=${model?.info?.updated_at}');`}
+						style={`background-image: url("${WEBUI_API_BASE_URL}/models/model/profile/image?id=${encodeURIComponent(model?.id)}&lang=${$i18n.language}&voice=true&v=${model?.info?.updated_at}");`}
 					/>
 				{/if}
 				<!-- navbar -->
@@ -1186,7 +1186,7 @@
 								class="transition-all bg-cover bg-center bg-no-repeat {minimized
 									? 'rounded-full'
 									: 'rounded-[25%]'}"
-								style={`width: ${imageSize}; height: ${imageSize}; background-image: url('${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&voice=true&v=${model?.info?.updated_at}');`}
+								style={`width: ${imageSize}; height: ${imageSize}; background-image: url("${WEBUI_API_BASE_URL}/models/model/profile/image?id=${encodeURIComponent(model?.id)}&lang=${$i18n.language}&voice=true&v=${model?.info?.updated_at}");`}
 							/>
 						{/if}
 					{/if}
