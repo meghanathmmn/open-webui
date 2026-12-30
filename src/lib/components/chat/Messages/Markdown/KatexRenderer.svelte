@@ -36,7 +36,7 @@
 	let renderedHTML: string = '';
 	$: if (renderToString) {
 		try {
-			renderedHTML = renderToString(content, { displayMode, throwOnError: false });
+			renderedHTML = renderToString(content, { displayMode, throwOnError: false, output: 'html' });
 		} catch {
 			// throwOnError only suppresses ParseError; RangeError on deep nesting escapes, so escape the fallback (never {@html} raw source)
 			renderedHTML = content
@@ -53,6 +53,7 @@
 		role="button"
 		tabindex="0"
 		class="cursor-pointer"
+		data-latex={content}
 		on:click={() => {
 			copyToClipboard(content);
 			toast.success($i18n.t('Copied to clipboard'));
