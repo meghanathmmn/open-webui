@@ -6352,7 +6352,6 @@
 					models: selectedModels,
 					machine_id: $selectedMachineId,
 					working_directory: context ? context.currentDirectory : '',
-					system: $settings.system ?? undefined,
 					params: params,
 					history: history,
 					files: chatFiles,
@@ -6421,7 +6420,6 @@
 					machine_id: $selectedMachineId,
 					working_directory:
 						context?.machineId === $selectedMachineId ? context.currentDirectory : '',
-					system: $settings.system ?? undefined,
 					params: params,
 					history: _history,
 					files: chatFiles,
@@ -6734,7 +6732,6 @@
 			chat: {
 				title: $chatTitle,
 				models: selectedModels,
-				system: $settings.system ?? undefined,
 				params: params,
 				history: history,
 				timestamp: Date.now()
@@ -7131,7 +7128,6 @@
 								chat: {
 									title: $chatTitle,
 									models: selectedModels,
-									system: $settings.system ?? undefined,
 									params: params,
 									history: history,
 									timestamp: Date.now()
