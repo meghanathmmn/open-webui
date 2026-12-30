@@ -139,7 +139,7 @@ all = [
     
     "weaviate-client==4.20.3",
     "pymilvus==2.6.19",
-    "pinecone==6.0.2",
+    "pinecone==11.1.0",
     "oracledb==3.4.2",
     # "colbert-ai==0.2.22",  # optional: install manually if using ColBERT reranking (jinaai/jina-colbert-v2)
 
